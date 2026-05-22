@@ -1,0 +1,444 @@
+---
+title: "Assignment 3"
+author: "Usama Asif"
+date: "2024-11-22"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r}
+library(tidyverse)
+library(dplyr)
+library(inspectdf)
+library(moments)
+library(caret)
+library(modelr)
+library(tidymodels)
+library(car)
+```
+#Q1
+```{r}
+##Setting my student number as ysn
+ysn <- 1917716
+##Checking which file would I choose, and it was 'division_0.csv'.
+ysn%%4
+
+#Q1
+#Keep file in a data folder, as it was instructed.
+filename <- './data/programs_0.csv'
+#Reading the file using the read_csv command.
+prog_raw <- read_csv(filename)
+prog_raw
+dim(prog_raw)
+#The dimensions of our data sets are 36000 rows, and 6 columns
+#3600\times 6
+```
+
+#Q2
+#FError: Categorical Nominal: This is a column consisting 0 and 1s, used as labels for errors, with no ordering.
+#LOC: Quantative Discrete: Lines of code in terms of 1000. This can't be negative or greater than 100000. (Integer)
+#XP: Categorical Ordinal: It is categorized based on levels of experience.
+#foosball: Categorical Nominal: This is a column consisting yes and no, used as labels for foosball tables, with no ordering.
+#Partays: Categorical Ordinal: "None," "some," "many" have a natural order.
+#B$+: Categorical Nominal: This is a column consisting yes and no, used as labels for bonuses, with no ordering.
+
+#Q3
+```{r}
+#Checking for NA
+inspect_na(prog_raw)
+
+#Renaming columns
+prog_raw <- rename(prog_raw, f_error = FError)
+prog_raw <- rename(prog_raw, loc = LOC)
+prog_raw <- rename(prog_raw, xp = XP)
+prog_raw <- rename(prog_raw, parties = Partays)
+prog_raw <- rename(prog_raw, bonus = `B$+`)
+prog_raw
+
+#Changing the data types of my column according to their respective properties.
+prog_raw$f_error <- as.factor(prog_raw$f_error)
+prog_raw$xp <- as.factor(prog_raw$xp)
+prog_raw$parties <- as.factor(prog_raw$parties)
+prog_raw$foosball <- as.logical(prog_raw$foosball  == "yes")
+prog_raw$bonus <- as.logical(prog_raw$bonus  == "yes")
+prog_raw$loc <- as.numeric(as.character(prog_raw$loc))
+
+
+#Changing "0, 1" to "yes, no" for f_error.
+prog_raw$f_error <- fct_recode(prog_raw$f_error, yes = "1", no = "0")
+prog_raw
+
+
+
+#Output 10 rows and dimensions.
+prog_raw
+dim(prog_raw)
+```
+
+
+#Q4
+```{r}
+#Setting seed.
+set.seed(ysn)
+#Splitting the data in testing and training data set. We are instructed to use 25000 rows for training, so we did.
+total_rows <- nrow(prog_raw)
+train_prop <- 25000/total_rows
+prog_split <- initial_split(prog_raw, prop = train_prop)
+prog_train <- training(prog_split)
+prog_test <- testing(prog_split)
+prog_split
+
+#Output 10 rows and dimensions.
+prog_raw
+dim(prog_raw)
+```
+
+#Q5
+```{r}
+#Fitting a logistic model to our training dataset. Setting 'f_error' as the response variable and all others as predictors.
+prog_lr <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ ., data = prog_train)
+#Getting the summary for our logistic model.
+summary(prog_lr$fit)
+```
+
+#Q6
+#We know that if there is a one continous predictor and k categorical predictor with different levels, the total number of line is the product of the levels of k predictors.
+#Here 'loc' is a continuous predictor and 'xp', 'foosball', 'parties', 'bonus' are the categorical predictors with different levels.
+#Xp has 3 levels named 'minimal', 'moderate', and 'extensive'.
+#foosball has 2 levels named 'yes', and ' no'.
+#parties has 3 levels named 'none', 'some', and 'many'.
+#bonus has 2 levels named 'yes', and 'no'.
+```{r}
+total_lines = 3*2*3*2
+total_lines
+```
+#So, the total lines are 36 in this model. Where continuous predictor determines the slope and each line corresponds to a different level of categorical predictor.
+
+#Q7
+```{r}
+#Fitting a new model with interaction terms this time
+prog_lr_inter <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ .^2, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(prog_lr_inter$fit)
+#Interaction terms meeting the given criteria of 90% significance level.
+#loc:parties having p-value 6.368e-10.
+#xp:bonus having p-value 8.225e-16.
+#foosball:parties having p-value 0.02894.
+#foosball:bonus having p-value 0.09274.
+```
+
+#Q8
+```{r}
+#(a)
+#First exculde the foosball term from our model.
+lr_backward <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ .^2-loc:foosball-xp:foosball-foosball:parties
+      -foosball:bonus, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(lr_backward$fit)
+
+#(b)
+#Next, I will look for the largest p-values of interaction terms, and remove them one by one.
+#First I found that the larest p-value is of loc:bonus.
+lr_backward <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ loc + xp + parties + bonus + 
+        loc:xp + loc:parties +
+        xp:parties + xp:bonus + parties:bonus, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(lr_backward$fit)
+
+#Now, the second largest p-value is of parties:bonus.
+lr_backward <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ loc + xp + parties + bonus + 
+        loc:xp + loc:parties +
+        xp:parties + xp:bonus, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(lr_backward$fit)
+
+#Now, the third largest p-value is of loc:xp.
+lr_backward <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ loc + xp + parties + bonus+ loc:parties +
+        xp:parties + xp:bonus, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(lr_backward$fit)
+
+#Now, the fourth largest p-value is of xp:parties.
+lr_backward <- logistic_reg(mode = 'classification') %>%
+  set_engine('glm') %>%
+  fit(f_error ~ loc + xp + parties + bonus+ loc:parties +
+        xp:bonus, data = prog_train)
+
+#Using Anova() to find p-values.
+Anova(lr_backward$fit)
+
+#(c)
+#In my case, at this point, all the terms(individual and interaction) are significant, that means they are less than or equal to 0.1, at 90% significant level.
+
+```
+
+#Q9
+```{r}
+#loc:parties (Interaction Between Lines of Code and Number of Office Parties)
+#This interaction term means that the productivity of a debugging team may depend on the amount of parties they do and the complexity of the given project.
+#If teams working on a project with large number of lines of code and they party too much, then it is going to affect their productivity negatively, whereas teams with less-complex codes may have a positive effect of partying on their work, as it would help in team-building.
+
+#xp:bonus (Interaction Between Experience Level and Bonus Status)
+#This interaction term means that the chances of encountering a fatal error may depend on the relation between the experience level of the team and whether they recieve a bonus or not.
+#We can say that entensively-experienced team leaders may not be as motivated for the bonuses as moderate-level and minimal-level ones because they are already been compensated fairly-well. So, absence of bonus might have a negative impact on the productivity of the team.
+```
+
+
+#Q10
+$$
+\log \left( \frac{\hat{\pi}_i}{1 - \hat{\pi}_i} \right) = \hat{b}_i
+$$
+Where:
+
+\[
+\begin{aligned}
+\hat{b}_i = & \hat{\beta}_0 + \hat{\beta}_1 (loc) 
++ \hat{\beta}_2 (\text{xp}^{(min)}) + \hat{\beta}_3 (\text{xp}^{(mod)})
++ \hat{\beta}_4 (\text{parties}^{(\text{none})}) + \hat{\beta}_5 (\text{parties}^{(\text{some})})
++ \hat{\beta}_6 (\text{bonus})
++ \hat{\beta}_7 (loc \cdot \text{parties}^{(\text{none})}) \\
+& + \hat{\beta}_8 (loc \cdot \text{parties}^{(\text{some})}) 
++ \hat{\beta}_9 (\text{xp}^{(min)} \cdot \text{bonus})
++ \hat{\beta}_{10} (\text{xp}^{(mod)} \cdot \text{bonus})
+\end{aligned}
+\]
+
+where:
+
+- \( \beta_0 \): Intercept of the model.
+- \( \beta_1, \beta_2, \dots \): Coefficients corresponding to each predictor or interaction term.
+
+Each variable in the equation is defined as:
+
+- `loc`: Number of lines of code.
+- `xp`: Experience level of the debugging team leader.
+
+- \(\text{xp}^{(min)}\) represents `exp` (experience level) **minimal**:
+  - **1** for minimal experience.
+  - **0** for non-minimal experience.
+- \(\text{xp}^{(mod)}\) represents `exp` (experience level) **moderate**:
+  - **1** for moderate experience.
+  - **0** for non-moderate experience.
+- `parties`: Number of office parties attended.
+- \(\text{parties}^{(none)}\) represents `parties_none` (party count) **none**:
+  - **1** for no parties.
+  - **0** for some or many parties.
+- \(\text{parties}^{(some)}\) represents `parties_some` (party count) **some**:
+  - **1** for some parties.
+  - **0** for no party or many parties.
+  
+- `bonus`: Whether the team received bonuses.
+- \(\text{bonus}\) represents `bonus` indicating that bonus was granted to an employee or not:
+  - **1** for bonus granted.
+  - **0** for not granted.
+
+- `loc:parties`: Interaction between `loc` and `parties`.
+
+  - \(loc \times \text{parties}^{(none)}\): Interaction between loc and party (none).
+  - \(loc \times \text{parties}^{(some)}\): Interaction between loc and party (some).
+ 
+- `xp:bonus`: Interaction between `xp` and `bonus`.
+
+  - \(\text{xp}^{(min)} \times \text{bonus}\): Interaction between minimal experience and bonus.
+  - \(\text{xp}^{(mod)} \times \text{bonus}\): Interaction between moderate experience and bonus.
+
+```{r}
+
+```
+#Q11
+#(a)
+There are 18 lines now.
+
+
+#(b)
+#Parallel lines would mean that only the intercept varies between groups, while the slopes of all predictors are identical.
+#In this model, interaction terms such as loc:parties and xp:bonus introduce slopes that vary for each level of the interacting predictors.
+
+
+# Q12 - Model Summary
+
+```{r }
+#Summary of the model
+summary(lr_backward$fit)
+
+#Coefficients
+lr_backward$fit$coefficients
+#Extracting coefficients
+coefficients <- as.numeric(lr_backward$fit$coefficients)
+beta0 <- coefficients[1]
+beta1 <- coefficients[2]
+beta2 <- coefficients[3]
+beta3 <- coefficients[4]
+beta4 <- coefficients[5]
+beta5 <- coefficients[6]
+beta6 <- coefficients[7]
+beta7 <- coefficients[8]
+beta8 <- coefficients[9]
+beta9 <- coefficients[10]
+beta10 <- coefficients[11]
+```
+
+\[
+\begin{aligned}
+\hat{b}_i = & `r sprintf("%.2f",beta0)` + (`r sprintf("%.7f",beta1)`)(loc)
++ (`r sprintf("%.2f",beta2)`)(\text{xp}^{(min)}) + (`r sprintf("%.3f",beta3)`)(\text{xp}^{(mod)})
++ (`r sprintf("%.3f",beta4)`)(\text{xp}^{(\text{none})}) + (`r sprintf("%.2f",beta5)`)(\text{parties}^{(\text{some})})\\
+& + (`r sprintf("%.3f",beta6)`)(\text{bonus})
++ (`r sprintf("%.7f",beta7)`)(l \cdot \text{parties}^{(\text{none})})
++ (`r sprintf("%.7f",beta8)`)(l \cdot \text{parties}^{(\text{some})})
++ (`r sprintf("%.3f",beta9)`)(\text{xp}^{(min)} \cdot \text{bonus})\\
+& + (`r sprintf("%.3f",beta10)`)(\text{xp}^{(mod)} \cdot \text{bonus})
+\end{aligned}
+\]
+
+# Q13 - Model estimates
+
+### (a)
+
+```{r }
+xp_min <- 0
+xp_mod <- 0
+parties_none <- 1
+parties_some <- 0 
+bonus <- 1
+intercept_1 <- beta0 + (beta2 * xp_min) + (beta3 * xp_mod) +
+  (beta4 * parties_none) + (beta5 * parties_some) +  (beta6 * bonus) +
+  (beta9 * xp_min * bonus) + (beta10 * xp_mod * bonus)
+intercept_1
+
+slope_1 <- beta1 + beta7*parties_none + beta8*parties_some 
+slope_1
+```
+
+The estimated value of line is:
+
+\[
+\log\left(\frac{\hat{\pi}_i}{1 - \hat{\pi}_i}\right) = `r sprintf("%.2f",intercept_1)` + `r sprintf("%.7f",slope_1)` \cdot loc
+\]
+
+### (b)
+
+```{r }
+exp_min <- 0
+exp_mod <- 1
+pc_n <- 0
+pc_s <- 1 
+bonus <- 0
+intercept_2 <- beta0 + (beta2 * exp_min) + (beta3 * exp_mod) +
+  (beta4 * pc_n) + (beta5 * pc_s) +  (beta6 * bonus) +
+  (beta9 * exp_min * bonus) + (beta10 * exp_mod * bonus)
+intercept_2
+
+slope_2 <- beta1 + beta7*pc_n + beta8*pc_s 
+slope_2
+```
+
+The estimated value of line is:
+
+\[
+\log\left(\frac{\hat{\pi}_i}{1 - \hat{\pi}_i}\right) = `r sprintf("%.2f",intercept_2)` + `r sprintf("%.7f",slope_2)` \cdot loc
+\]
+
+#Q14
+```{r}
+pred_data  =
+  bind_cols(prog_test [,"f_error"],
+            predict(lr_backward, prog_test , type = "class"),
+            predict(lr_backward, prog_test , type = "prob")
+  )
+#Display first 10 rows of dataset
+pred_data
+#Dimensions of dataset
+dim(pred_data)
+
+```
+1400 rows and 4 columns
+
+
+#Q15
+#(a) - Confusion matrix
+
+```{r}
+
+#Confusion Matrix
+conf_matrix <- conf_mat(pred_data, truth = `f_error`, estimate = .pred_class)
+conf_matrix
+#Accuracy
+acc <- accuracy(pred_data, truth = `f_error`, estimate = .pred_class)
+acc
+```
+#(b) - Sensitivity & specificity
+
+```{r}
+#Calculating sensitivity using formula
+sensitivity <- tidy(conf_matrix)[4,2] / (tidy(conf_matrix)[4,2] + tidy(conf_matrix)[3,2])
+sensitivity
+
+#Specificity using formula
+specificity <- tidy(conf_matrix)[1,2] / (tidy(conf_matrix)[1,2] + tidy(conf_matrix)[2,2])
+specificity
+```
+
+#(c) - ROC Curve
+
+```{r}
+#Creating data for ROC curve
+roc <- roc_curve(pred_data, .pred_yes, truth = `f_error`, event_level = "second")
+#Plotting ROC curve
+roc_plot <- autoplot(roc) +
+  geom_vline(xintercept = as.numeric(1 - specificity)) +
+  geom_hline(yintercept = as.numeric(sensitivity))
+#Displaying ROC plot
+roc_plot
+```
+
+
+
+#(d) - AUC of ROC Curve
+
+```{r}
+#AOC value
+auc_roc_value <- roc_auc(pred_data, .pred_yes, truth = f_error, event_level = "second")
+auc_roc_value
+```
+
+
+
+#Q16
+```{r}
+bob <- tibble(
+  loc = 100000,
+  xp = "moderate",
+  foosball = as.logical("TRUE"),
+  parties = "many",
+  bonus = as.logical("TRUE")
+)
+
+predict_bt <-predict(lr_backward, bob, type="prob")
+predict_bt
+
+predict(lr_backward, bob, type="class")
+
+#So It is safe to say that there is a 99% chance Bob's team will encounter an error.
+```
+

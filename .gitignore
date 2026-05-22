@@ -1,0 +1,14 @@
+# R project files
+.Rproj.user/
+*.Rproj
+
+# R session data
+.RData
+.Rhistory
+
+# Data files (not included — sensitive)
+*.csv
+data/
+
+# OS
+.DS_Store

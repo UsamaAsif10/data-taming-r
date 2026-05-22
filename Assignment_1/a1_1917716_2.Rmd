@@ -1,0 +1,154 @@
+---
+title: "a1_1917716_2"
+author: "Usama Asif"
+date: "2024-09-28"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+A local cricket club is advised to sack all the right handed batsmen because they have been told the left handed batsmen apparently perform better. I am using the data set of England to find it out. 
+
+I received 4 data sets of cricket players from different countries ranging from years 2000 to 2005. I choose the one according to my student number. I ended up with England data set. I started by downloading all the necessary packages required for data analysis. 
+
+Q:1:
+I uploaded my 'csv' dataset to R using read.csv command and converted it to tibble.
+
+```{r, echo=TRUE}
+getwd()
+library(tidyverse)
+England <- read.csv('England.csv')
+england <- tibble(England)
+england
+```
+Q:2:
+I used the dim command to check the dimensions of the tibble. The result I received was 57x8.
+```{r, echo=TRUE}
+dim(england)
+```
+
+Q:3:
+I set a random seed, and the seed value is my student id. I then used sample_n command to get the first 10 rows of the tibble.
+```{r, echo=TRUE}
+set.seed(1917716)
+sample_ysn <- sample_n(england, 10)
+sample_ysn
+```
+Q:4:
+In my tibble, I used the mutate command to add a new column named 'Row' and moved it before the 'Player' column. After that, I used the head command to get the first 10 rows.
+```{r, echo=TRUE}
+tibble_4 <- mutate(england, Rows = 1:57)
+tibble_4 <- relocate(tibble_4, 'Rows', .before = Player)
+head(tibble_4, 10)
+```
+Q:5:
+First, I used a 'duplicated' command to check for any duplicates in the data set. Then I used 'tolower' command so that the whole 'RightHanded' column becomes lowercase. Moreover, I used the rename fuction to rename the column names. After that, I used the 'filter' command to remove the typo 'Y' and the test row. I used the ifelse command to change the 'yes' and 'no' to 'TRUE' and 'FALSE'.
+```{r, echo=TRUE}
+duplicated(tibble_4)
+tibble_4$RightHanded <- tolower(tibble_4$RightHanded)
+tibble_filter <- tibble_4 %>% filter(RightHanded == 'no' | RightHanded == 'yes')
+tibble_filter <- rename(tibble_filter, '2000' = 'X2000')
+tibble_filter <- rename(tibble_filter, '2001' = 'X2001')
+tibble_filter <- rename(tibble_filter, '2002' = 'X2002')
+tibble_filter <- rename(tibble_filter, '2003' = 'X2003')
+tibble_filter <- rename(tibble_filter, '2004' = 'X2004')
+tibble_filter <- rename(tibble_filter, '2005' = 'X2005')
+tibble_filter$RightHanded <- ifelse(tibble_filter$RightHanded == 'yes', TRUE, FALSE)
+tibble_filter
+```
+Q:6:
+Here, I used the 'gather' command to change the wide form table to long form. I created a 'testt' column as my dummy column where all the numeric data will be and I extracted it from there using multiple commands including 'mutate', 'as.numeric', 'str_match'.
+I deleted the 'performance' column first by setting it to 'Null' and then used 'mutate' and 'relocate' commands  to change the location of newly created column named 'TRows'.
+```{r, echo=TRUE}
+tibble_6 <- gather(tibble_filter, key = 'year', value = 'perfomance', '2000','2001', '2002', '2003', '2004', '2005')
+tibble_6 <- tibble_6 %>%
+  mutate(
+    testt = str_match(perfomance, "(\\d+) innings, (\\d+) outs, (-?\\d+) runs, (\\d+) balls"),
+    Innings = as.numeric(testt[, 2]),  
+    Outs = as.numeric(testt[, 3]),     
+    Runs = as.numeric(testt[, 4]),     
+    Balls = as.numeric(testt[, 5])     
+  ) %>%
+  select(-testt)
+tibble_6 <- tibble_6 %>% mutate(perfomance = NULL)
+tibble_6 <- tibble_6 %>% mutate(TRows = row_number())
+tibble_6 <- relocate(tibble_6, 'TRows', .before = Player)
+tibble_6
+```
+Q:7:
+
+# Categorical Nominal
+  * Player: They don't inherit a specific position, they are just different.
+  * RightHanded: They don't inherit a specific position, they are just different.
+  
+# Quantative discrete
+  * year: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  * Rows: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  * TRows: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  * innings: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided   into infinitely smaller values.
+  * Outs: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  * Runs: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  * Balls: If the data can only take distinct values then it is Quantative discrete. 
+  It can't be divided into infinitely smaller values.
+  
+# Quantative Continuous
+  * pct_out: They can be divided into infinitely many values
+  * run_rate: They can be divided into infinitely many values
+  
+Q:8:
+Yes, I believe my data matches all the condition required for taming data. Naming conventions for the variable names are correct. Dates format is correct as well, the only column following this condition is the year column in our data set. The data frame also abide by the Ordered Factors, Factors, Character, and Logical conditions.
+
+Q:9:
+I used the filter command first in order to get rid of rows where the balls faced are zero. I also removed the rows where there is an impossible value because a player can't be counted out more times than he played.
+```{r, echo=TRUE}
+tibble_6 <- tibble_6 %>% filter(Balls != 0)
+tibble_6 <- tibble_6 %>% filter(Outs <= Innings)
+head(tibble_6,10)
+tibble_9 <- tibble_6
+```
+
+Q:10:
+In this step, I set a random seed for 70 rows, and sorted my tibble on the 'TRows' column.
+```{r, echo=TRUE}
+set.seed(1917716)
+tibble_10 <- sample_n(tibble_9,70)
+tibble_10 <- arrange(tibble_10, TRows)
+head(tibble_10,10)
+```
+
+Q:11:
+First, I added new columns named 'pct_out' and 'run_rate'. Then I put the condition that a player must has had played atleast 10 innings. After that, I used filter command with min and max functions to get the desired results.
+```{r, echo=TRUE}
+tibble_10 <- tibble_10 %>% mutate(pct_out = round((Outs / Innings) * 100, 2))
+tibble_10 <- tibble_10 %>% mutate(run_rate = round((Runs / Balls), 3))
+tibble_10 <- tibble_10 %>% filter(Innings > 9)
+
+lowest_out <- tibble_10 %>% filter(pct_out == min(pct_out)) %>% select(Player, pct_out, year)                            
+lowest_out
+
+highest_rate <- tibble_10 %>% filter(run_rate == max(run_rate)) %>% select(Player, run_rate, year)
+highest_rate
+```
+Q:12:
+I created a boxplot with year on x axis and run_rate on y axis
+```{r, echo=TRUE}
+tibble_10 <- arrange(tibble_10, year)
+ggplot(data = tibble_10, aes(y = run_rate, x = as.factor(year))) + geom_boxplot(aes(fill=RightHanded), colour = 'pink') + theme_bw()
+```
+Q:13:
+I created two boxplots with run_rate and pct_out on x axis and RightHanded on y axis
+```{r, echo=TRUE}
+ggplot(data = tibble_10, aes(y = run_rate, x = RightHanded)) + geom_boxplot(aes(fill=RightHanded), colour = 'red') + theme_bw()
+ggplot(data = tibble_10, aes(y = pct_out, x = RightHanded)) + geom_boxplot(aes(fill=RightHanded), colour = 'pink') + theme_bw()
+```
+Q:14:
+From the given boxplots, we can say that there is no evidence of left handed players being better than right handed players. In fact in the 2004, and 2005 years they performed fairly well than left handed players. It wouldn't be a wise decision for the club to sack all the right handed players. 
